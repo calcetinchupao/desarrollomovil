@@ -14,6 +14,9 @@ import cl.gallardo.luminapro.data.Proyecto
 import cl.gallardo.luminapro.notify.scheduleReminder
 import cl.gallardo.luminapro.viewmodel.ClienteVM
 import cl.gallardo.luminapro.viewmodel.ProyectoVM
+import cl.gallardo.luminapro.data.ProjectCreateDto
+import cl.gallardo.luminapro.data.createLuminaApi
+import kotlinx.coroutines.launch
 import coil.compose.AsyncImage
 import java.time.*
 
@@ -26,26 +29,26 @@ fun NuevoProyectoScreen(
 ) {
     val clientes by clienteVM.clientes.collectAsState()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
-    // Variables de formulario
+    // Variables del formulario
     var nombre by remember { mutableStateOf("") }
     var notas by remember { mutableStateOf("") }
     var estado by remember { mutableStateOf("Pendiente") }
-
-    // Selector de cliente
-    var clienteExpanded by remember { mutableStateOf(false) }
-    var clienteNombre by remember { mutableStateOf("Seleccionar cliente") }
-    var clienteId by remember { mutableStateOf(0) }
 
     // Fecha y hora
     var fecha by remember { mutableStateOf(LocalDate.now()) }
     var showDatePicker by remember { mutableStateOf(false) }
     val datePickerState = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis())
 
-    // Hora manual (24h)
     var hora by remember { mutableStateOf(LocalTime.now().hour) }
     var minutos by remember { mutableStateOf(LocalTime.now().minute) }
     var showHoraDialog by remember { mutableStateOf(false) }
+
+    // Cliente
+    var clienteExpanded by remember { mutableStateOf(false) }
+    var clienteNombre by remember { mutableStateOf("Seleccionar cliente") }
+    var clienteId by remember { mutableStateOf(0) }
 
     // Imagen
     var fotoUri by remember { mutableStateOf<Uri?>(null) }
@@ -53,14 +56,12 @@ fun NuevoProyectoScreen(
         if (uri != null) fotoUri = uri
     }
 
-    // Validación
-    var nombreErr by remember { mutableStateOf<String?>(null) }
-    fun validar(): Boolean {
-        nombreErr = if (nombre.trim().length < 3) "Mínimo 3 caracteres" else null
-        return nombreErr == null
-    }
+    // --- Estados de error del ViewModel ---
+    val nombreError by proyectoVM.nombreError.collectAsState()
+    val estadoError by proyectoVM.estadoError.collectAsState()
+    val formValid by proyectoVM.formValid.collectAsState()
 
-    // Dialogo de fecha
+    /** DatePicker Dialog **/
     if (showDatePicker) {
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
@@ -78,7 +79,7 @@ fun NuevoProyectoScreen(
         ) { DatePicker(state = datePickerState) }
     }
 
-    // Diálogo de hora (formato 24h)
+    /** Diálogo manual de hora **/
     if (showHoraDialog) {
         AlertDialog(
             onDismissRequest = { showHoraDialog = false },
@@ -109,16 +110,12 @@ fun NuevoProyectoScreen(
                         label = { Text("Minutos (0–59)") },
                         singleLine = true
                     )
-                    Text(
-                        text = "Seleccionado: %02d:%02d".format(hora, minutos),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
                 }
             }
         )
     }
 
-    // Interfaz
+    // --- UI ---
     Column(Modifier.padding(16.dp)) {
         Text("Nuevo proyecto", style = MaterialTheme.typography.headlineSmall)
 
@@ -126,14 +123,13 @@ fun NuevoProyectoScreen(
             value = nombre,
             onValueChange = { nombre = it },
             label = { Text("Nombre del proyecto") },
-            isError = nombreErr != null,
-            supportingText = { nombreErr?.let { Text(it) } },
+            isError = nombreError != null,
+            supportingText = { nombreError?.let { Text(it) } },
             modifier = Modifier.fillMaxWidth()
         )
 
         Spacer(Modifier.height(8.dp))
 
-        // Selector de cliente
         ExposedDropdownMenuBox(
             expanded = clienteExpanded,
             onExpandedChange = { clienteExpanded = it }
@@ -173,30 +169,23 @@ fun NuevoProyectoScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        // Estado simple
         OutlinedTextField(
             value = estado,
             onValueChange = { estado = it },
             label = { Text("Estado (Pendiente / En progreso / Finalizado)") },
+            isError = estadoError != null,
+            supportingText = { estadoError?.let { Text(it) } },
             modifier = Modifier.fillMaxWidth()
         )
 
         Spacer(Modifier.height(8.dp))
 
-        // Fecha
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("Fecha: ${fecha}", style = MaterialTheme.typography.bodyLarge)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Fecha: $fecha", style = MaterialTheme.typography.bodyLarge)
             TextButton(onClick = { showDatePicker = true }) { Text("Elegir fecha") }
         }
 
-        // Hora
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 text = "Hora: %02d:%02d".format(hora, minutos),
                 style = MaterialTheme.typography.bodyLarge
@@ -206,7 +195,6 @@ fun NuevoProyectoScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        // Notas
         OutlinedTextField(
             value = notas,
             onValueChange = { notas = it },
@@ -216,7 +204,6 @@ fun NuevoProyectoScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        // Imagen
         Button(onClick = { pickImage.launch("image/*") }) { Text("Agregar foto de referencia") }
         fotoUri?.let {
             Spacer(Modifier.height(8.dp))
@@ -225,26 +212,47 @@ fun NuevoProyectoScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        // Guardar
-        Button(
-            onClick = {
-                if (validar()) {
-                    proyectoVM.addProyecto(
-                        Proyecto(
-                            nombre = nombre,
-                            clienteId = clienteId,
-                            fecha = fecha.toEpochDay(),
-                            hora = hora,
-                            minutos = minutos,
-                            estado = estado,
-                            notas = notas,
-                            fotoUri = fotoUri?.toString()
-                        )
+        Button(onClick = {
+            val valido = proyectoVM.validarFormulario(
+                nombre = nombre,
+                estado = estado,
+                fecha = fecha.toEpochDay(),
+                hora = hora,
+                minutos = minutos
+            )
+
+            if (valido) {
+                scope.launch {
+                    val api = createLuminaApi()
+                    val clienteSel = clientes.find { it.id == clienteId }
+                    val dto = ProjectCreateDto(
+                        clientId = clienteSel?.remoteId,
+                        title = nombre,
+                        client = clienteSel?.nombre ?: if (clienteNombre == "Seleccionar cliente") "Sin cliente" else clienteNombre,
+                        date = fecha.toString(),
+                        location = "N/A",
+                        description = notas,
+                        photos = fotoUri?.let { listOf(it.toString()) } ?: emptyList(),
+                        tags = listOf(estado)
                     )
+                    val res = kotlin.runCatching { api.createProject(dto) }.getOrNull()
+                    val local = Proyecto(
+                        nombre = nombre,
+                        clienteId = clienteId,
+                        fecha = fecha.toEpochDay(),
+                        hora = hora,
+                        minutos = minutos,
+                        estado = estado,
+                        notas = notas,
+                        fotoUri = fotoUri?.toString(),
+                        remoteId = res?.id
+                    )
+                    proyectoVM.addProyecto(local)
                     scheduleReminder(context, 1)
                     nav.popBackStack()
                 }
-            },
+            }
+        },
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Guardar y programar recordatorio")

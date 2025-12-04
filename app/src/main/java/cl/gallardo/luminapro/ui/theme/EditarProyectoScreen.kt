@@ -23,13 +23,13 @@ fun EditarProyectoScreen(vm: ProyectoVM, nav: NavHostController, proyectoId: Int
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Button(onClick = {
-                vm.updateProyecto(proyecto.copy(nombre = nombre, notas = notas))
+                vm.updateProyectoRemote(proyecto.copy(nombre = nombre, notas = notas))
                 nav.popBackStack()
             }) { Text("Guardar cambios") }
 
             Button(
                 onClick = {
-                    vm.deleteProyecto(proyecto)
+                    vm.deleteProyectoRemote(proyecto)
                     nav.popBackStack()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)

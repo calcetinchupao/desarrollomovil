@@ -13,7 +13,8 @@ data class Proyecto(
     val minutos: Int = 0,
     val estado: String,
     val notas: String = "",
-    val fotoUri: String? = null
+    val fotoUri: String? = null,
+    val remoteId: String? = null
 )
 
 @Entity
@@ -22,7 +23,8 @@ data class Cliente(
     val nombre: String,
     val telefono: String? = null,
     val correo: String? = null,
-    val fotoUri: String? = null
+    val fotoUri: String? = null,
+    val remoteId: String? = null
 )
 
 @Entity

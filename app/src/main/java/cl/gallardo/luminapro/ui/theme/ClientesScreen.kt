@@ -30,6 +30,9 @@ fun ClientesScreen(vm: ClienteVM) {
         Text("Gestión de clientes", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
 
+        Button(onClick = { vm.syncClientes() }, modifier = Modifier.fillMaxWidth()) { Text("Sincronizar clientes remotos") }
+        Spacer(Modifier.height(8.dp))
+
         OutlinedTextField(
             value = nombre, onValueChange = { nombre = it },
             label = { Text("Nombre del cliente") },
@@ -55,7 +58,7 @@ fun ClientesScreen(vm: ClienteVM) {
                 if (nombre.isNotBlank()) {
                     if (editando == null) {
                         // Agregar nuevo cliente
-                        vm.addCliente(
+                        vm.addClienteRemote(
                             Cliente(
                                 nombre = nombre.trim(),
                                 correo = if (correo.isNotBlank()) correo.trim() else null,
@@ -64,7 +67,7 @@ fun ClientesScreen(vm: ClienteVM) {
                         )
                     } else {
                         // Editar cliente existente
-                        vm.updateCliente(
+                        vm.updateClienteRemote(
                             editando!!.copy(
                                 nombre = nombre.trim(),
                                 correo = correo.ifBlank { null },
@@ -141,7 +144,7 @@ fun ClientesScreen(vm: ClienteVM) {
                 onDismissRequest = { showDialog = false },
                 confirmButton = {
                     TextButton(onClick = {
-                        vm.deleteCliente(clienteAEliminar!!)
+                        vm.deleteClienteRemote(clienteAEliminar!!)
                         clienteAEliminar = null
                         showDialog = false
                     }) { Text("Eliminar") }

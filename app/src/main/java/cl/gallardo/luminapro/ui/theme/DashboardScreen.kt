@@ -8,6 +8,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import cl.gallardo.luminapro.viewmodel.ProyectoVM
+import cl.gallardo.luminapro.data.createExternalApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 @Composable
@@ -33,6 +36,19 @@ fun DashboardScreen(vm: ProyectoVM, nav: NavHostController) {
         Spacer(Modifier.height(12.dp))
         Button(onClick = { nav.navigate("Proyectos") }, modifier = Modifier.fillMaxWidth()) {
             Text("Ver proyectos")
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Text("API externa", style = MaterialTheme.typography.titleLarge)
+        val facts by produceState<List<String>>(initialValue = emptyList()) {
+            val api = createExternalApi()
+            val res = withContext(Dispatchers.IO) { kotlin.runCatching { api.getCatFacts(3) }.getOrNull() }
+            value = res?.data?.map { it.fact } ?: emptyList()
+        }
+        facts.forEach { f ->
+            Card(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Text(f, Modifier.padding(12.dp))
+            }
         }
     }
 }
